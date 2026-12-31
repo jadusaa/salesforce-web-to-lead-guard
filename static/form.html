@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Talk to us</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         background: #f5f1ea; color: #292524; }
+  .wrap { max-width: 620px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  p.sub { margin: 0 0 20px; color: #57534e; font-size: 14px; }
+  form { background: #fff; border: 1px solid #e7e1d8; border-radius: 14px; padding: 20px; }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+  input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #d6d0c4; border-radius: 9px;
+        font-size: 15px; background: #fff; color: #292524; }
+  input:focus, select:focus { outline: 2px solid #84a98c; outline-offset: 1px; }
+  .hint { font-size: 12px; color: #78716c; margin-top: 4px; }
+  button { margin-top: 18px; width: 100%; padding: 12px 16px; border: 0; border-radius: 9px; background: #292524;
+           color: #f5f1ea; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button[disabled] { opacity: .55; cursor: default; }
+  #msg { margin-top: 16px; font-size: 14px; min-height: 20px; }
+  .ok { color: #166534; } .warn { color: #92400e; } .err { color: #b91c1c; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Request information</h1>
+  <p class="sub">Country, state and industry come straight from our CRM picklists.</p>
+  <form id="lead-form" novalidate>
+    <div class="row">
+      <div>
+        <label for="first_name">First name</label>
+        <input id="first_name" name="first_name" autocomplete="given-name" required />
+      </div>
+      <div>
+        <label for="last_name">Last name</label>
+        <input id="last_name" name="last_name" autocomplete="family-name" required />
+      </div>
+    </div>
+    <label for="company">Company</label>
+    <input id="company" name="company" autocomplete="organization" required />
+    <label for="email">Work email</label>
+    <input id="email" name="email" type="email" autocomplete="email" required />
+    <label for="phone">Phone</label>
+    <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+1 415 555 0199" required />
+    <div class="row">
+      <div>
+        <label for="country">Country</label>
+        <select id="country" name="country" required><option value="">Loading...</option></select>
+      </div>
+      <div>
+        <label for="state">State / Province</label>
+        <select id="state" name="state" required><option value="">Select a country first</option></select>
+      </div>
+    </div>
+    <label for="industry">Industry</label>
+    <select id="industry" name="industry" required><option value="">Loading...</option></select>
+    <div class="hint">If your industry is not listed, pick “Other” and our team will follow up.</div>
+    <button type="submit" id="submit-btn">Send request</button>
+    <div id="msg" role="status" aria-live="polite"></div>
+  </form>
+</div>
+<script>
+(function () {
+  var schema = null;
+  var form = document.getElementById("lead-form");
+  var countryEl = document.getElementById("country");
+  var stateEl = document.getElementById("state");
+  var industryEl = document.getElementById("industry");
+  var msg = document.getElementById("msg");
+  var btn = document.getElementById("submit-btn");
+
+  function el(id) { return document.getElementById(id); }
+  function setMsg(text, cls) { msg.className = cls || ""; msg.textContent = text; }
+
+  function fillSelect(sel, items, placeholder) {
+    sel.innerHTML = "";
+    if (placeholder) {
+      var p = document.createElement("option");
+      p.value = ""; p.textContent = placeholder; sel.appendChild(p);
+    }
+    items.forEach(function (it) {
+      var o = document.createElement("option");
+      o.value = it.value; o.textContent = it.label || it.value;
+      sel.appendChild(o);
+    });
+  }
+
+  function statesFor(country) {
+    if (!schema) return [];
+    return (schema.states || []).filter(function (s) {
+      return (s.valid_for || []).indexOf(country) !== -1;
+    });
+  }
+
+  function syncState() {
+    var c = countryEl.value;
+    var list = statesFor(c);
+    if (!c) { fillSelect(stateEl, [], "Select a country first"); return; }
+    if (!list.length) { fillSelect(stateEl, [], "Not required for this country"); stateEl.disabled = true; return; }
+    stateEl.disabled = false;
+    fillSelect(stateEl, list, "Select state");
+  }
+
+  function loadSchema() {
+    return fetch("/schema").then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (s) {
+      schema = s;
+      fillSelect(countryEl, s.countries || [], "Select country");
+      var inds = (s.industries || []).slice();
+      inds.push({ value: "Other", label: "Other" });
+      fillSelect(industryEl, inds, "Select industry");
+      syncState();
+      if (s.version) {
+        var note = document.createElement("span");
+        note.textContent = " Picklist synced (v" + s.version + ").";
+        document.querySelector("p.sub").appendChild(note);
+      }
+    }).catch(function (e) {
+      setMsg("Form is not ready yet (schema not synced). " + e.message, "err");
+      fillSelect(countryEl, [], "Unavailable");
+      fillSelect(industryEl, [], "Unavailable");
+    });
+  }
+
+  function newKey() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "k-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+  }
+
+  countryEl.addEventListener("change", syncState);
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    setMsg("Sending...", "");
+    btn.disabled = true;
+    var payload = {
+      first_name: el("first_name").value.trim(),
+      last_name: el("last_name").value.trim(),
+      company: el("company").value.trim(),
+      email: el("email").value.trim(),
+      phone: el("phone").value.trim(),
+      country: countryEl.value,
+      state: stateEl.disabled ? "" : stateEl.value,
+      industry: industryEl.value
+    };
+    fetch("/intake", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": newKey() },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+      .then(function (res) {
+        btn.disabled = false;
+        if (res.body.status === "forwarded") {
+          setMsg("Thanks, your request is on its way to our team.", "ok");
+          form.reset(); syncState();
+        } else if (res.body.status === "held") {
+          setMsg("Thanks, we received it and a person will review it shortly.", "warn");
+          form.reset(); syncState();
+        } else if (res.body.status === "duplicate") {
+          setMsg("We already have this request, no need to send it again.", "warn");
+        } else {
+          setMsg("Something went wrong (" + (res.body.error || res.status) + "). Please try again.", "err");
+        }
+      }).catch(function (e) {
+        btn.disabled = false;
+        setMsg("Network error: " + e.message, "err");
+      });
+  });
+
+  loadSchema();
+})();
+</script>
+</body>
+</html>

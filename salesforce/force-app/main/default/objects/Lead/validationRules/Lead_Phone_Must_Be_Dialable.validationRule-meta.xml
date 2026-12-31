@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lead_Phone_Must_Be_Dialable</fullName>
+    <active>true</active>
+    <description>Rejects a Lead whose Phone has fewer than 7 dialable digits (spaces, dashes and brackets are ignored).</description>
+    <errorConditionFormula>AND(NOT(ISBLANK(Phone)), LEN(SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(Phone, " ", ""), "-", ""), "(", "")) &lt; 7)</errorConditionFormula>
+    <errorDisplayField>Phone</errorDisplayField>
+    <errorMessage>Phone must contain at least 7 dialable digits.</errorMessage>
+</ValidationRule>

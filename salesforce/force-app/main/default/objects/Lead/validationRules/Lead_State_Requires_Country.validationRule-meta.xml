@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lead_State_Requires_Country</fullName>
+    <active>true</active>
+    <description>State is dependent on Country; a Lead can never carry a state without a country.</description>
+    <errorConditionFormula>AND(NOT(ISBLANK(State)), ISBLANK(Country))</errorConditionFormula>
+    <errorDisplayField>State</errorDisplayField>
+    <errorMessage>Select a Country before selecting a State.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lead_Reject_Placeholder_Company</fullName>
+    <active>true</active>
+    <description>Blocks placeholder company values (n/a, test, single characters) from reaching the sales queue.</description>
+    <errorConditionFormula>OR(ISBLANK(Company), LOWER(TRIM(Company)) = "n/a", LOWER(TRIM(Company)) = "na", LOWER(TRIM(Company)) = "test", LOWER(TRIM(Company)) = "none", LEN(TRIM(Company)) &lt; 2)</errorConditionFormula>
+    <errorDisplayField>Company</errorDisplayField>
+    <errorMessage>Company is required and cannot be a placeholder (n/a, test, or a single character).</errorMessage>
+</ValidationRule>
